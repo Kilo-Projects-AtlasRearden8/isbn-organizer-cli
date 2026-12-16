@@ -1,9 +1,13 @@
 """Tests for ISBN validation and entry handling."""
 
+import json
+import os
+import tempfile
+
 import pytest
 
 from isbn_organizer import isbn
-from isbn_organizer.storage import add_book, remove_book
+from isbn_organizer.storage import add_book, load_books, remove_book, save_books
 
 
 class TestCleanIsbn:
@@ -128,3 +132,30 @@ class TestStorageRemove:
     def test_raises_on_missing_isbn(self):
         with pytest.raises(ValueError, match="not tracked"):
             remove_book([], "9781402894626")
+
+
+class TestStorageRoundTrip:
+    def test_save_and_load_preserves_entries(self):
+        books = [
+            {
+                "isbn": "9781402894626",
+                "title": "The Massive AI Manual",
+                "format": "paperback",
+                "imprint": "Asdale Dynamics",
+                "purchase_link": "https://dylanasdale.github.io",
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "books.json")
+            save_books(books, path)
+            loaded = load_books(path)
+            assert loaded == books
+            with open(path, "r", encoding="utf-8") as handle:
+                raw = json.load(handle)
+            assert isinstance(raw, list)
+            assert raw[0]["isbn"] == "9781402894626"
+
+    def test_missing_file_returns_empty_list(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "does_not_exist.json")
+            assert load_books(path) == []
